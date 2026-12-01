@@ -54,6 +54,12 @@
           <td v-for="column in meta.fields" :key="column">{{ row[column] ?? '—' }}</td>
           <td>{{ row.status }}</td>
           <td class="row-actions">
+            <router-link
+              v-if="meta.key === 'evidence_form'"
+              class="link"
+              :to="`/evidence_form/${row.id}/folder`"
+              :data-testid="`folder-${row.id}`"
+            >取证夹</router-link>
             <button
               v-for="action in meta.actions"
               :key="action"

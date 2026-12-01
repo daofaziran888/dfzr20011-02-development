@@ -68,3 +68,92 @@ export async function loadOverview(): Promise<OverviewResult> {
   if (!response.ok) throw new Error('运营概览读取失败')
   return await response.json()
 }
+
+// ── 样瓶取证：手机端取证夹 ──
+
+export type EvidencePhoto = {
+  id: number
+  登记编号: string
+  拍摄角度: string
+  角度类别: string | null
+  拍摄时间: string
+  来源: string
+  巡护签认: string
+  可供审核: boolean
+  已审核: boolean
+  审核人: string
+  签阅回执: string
+}
+
+export type ReshootTask = {
+  task_id: string
+  angles: string[]
+  delivered: Record<string, number>
+  status: string
+  指派人员: string
+}
+
+export type EvidenceReceipt = {
+  回执编号: string
+  类型: string
+  样瓶编号: string
+  签阅照片: string[]
+  签阅照片id: number[]
+  签阅人: string
+  签阅时间: string
+  关联回执: string
+}
+
+export type EvidenceFolder = {
+  form: Record<string, string | number>
+  photos: EvidencePhoto[]
+  missing_angles: string[]
+  outstanding_angles: string[]
+  reshoot_tasks: ReshootTask[]
+  pending_review: number[]
+  viewed: number[]
+  receipts: EvidenceReceipt[]
+}
+
+export async function getEvidenceFolder(formId: number): Promise<EvidenceFolder> {
+  const response = await request(`/api/cross/evidence/${formId}/folder`)
+  if (!response.ok) throw new Error('取证夹读取失败')
+  return await response.json()
+}
+
+export async function issueReshoot(
+  formId: number, angles: string[], assignee: string,
+): Promise<ActionResult> {
+  const query = new URLSearchParams({ angles: angles.join(','), assignee })
+  const response = await request(`/api/cross/evidence/${formId}/reshoot?${query}`, { method: 'POST' })
+  return await response.json()
+}
+
+export async function deliverReshoot(
+  formId: number, taskId: string, photoId: number,
+): Promise<ActionResult> {
+  const query = new URLSearchParams({ photo_id: String(photoId) })
+  const response = await request(
+    `/api/cross/evidence/${formId}/reshoot/${encodeURIComponent(taskId)}/deliver?${query}`,
+    { method: 'POST' },
+  )
+  return await response.json()
+}
+
+export async function endorseEvidencePhoto(
+  formId: number, photoId: number, patrol: string,
+): Promise<ActionResult> {
+  const query = new URLSearchParams({ photo_id: String(photoId), patrol })
+  const response = await request(`/api/cross/evidence/${formId}/endorse?${query}`, { method: 'POST' })
+  return await response.json()
+}
+
+export async function submitEvidenceReview(
+  formId: number, photoIds: number[], reviewer: string,
+): Promise<ActionResult> {
+  const response = await request(`/api/cross/evidence/${formId}/review`, {
+    method: 'POST',
+    body: JSON.stringify({ photo_ids: photoIds, reviewer }),
+  })
+  return await response.json()
+}

@@ -12,7 +12,7 @@ class PhotoService(BaseModuleService):
     ENTITY = "影像记录"
     OPERATION_TERM = "归档影像"
     ACTION_HOLD = None
-    LIST_FIELDS = ["拍摄位置", "拍摄时间", "图片描述", "分类标签", "登记编号", "负责人", "生效版本", "备注说明"]
+    LIST_FIELDS = ["拍摄位置", "拍摄时间", "图片描述", "分类标签", "样瓶编号", "拍摄角度", "来源", "登记编号", "负责人", "生效版本", "备注说明"]
     REQUIRED_FIELDS = ["拍摄位置", "拍摄时间", "图片描述"]
     STATUS_ORDER = ["草稿", "待确认", "已确认", "已撤回"]
     ACTION_RULES = {"归档影像": "已确认", "提交确认": "待确认", "撤回记录": "已撤回"}

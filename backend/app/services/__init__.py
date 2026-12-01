@@ -8,6 +8,7 @@ from app.services.bankline import BanklineService
 from app.services.species import SpeciesService
 from app.services.weather import WeatherService
 from app.services.photo import PhotoService
+from app.services.evidence_form import EvidenceFormService
 from app.services.pollution import PollutionService
 from app.services.device import DeviceService
 from app.services.offline_sync import OfflineSyncService
@@ -28,6 +29,7 @@ SERVICES: dict[str, BaseModuleService] = {
     "species": SpeciesService(),
     "weather": WeatherService(),
     "photo": PhotoService(),
+    "evidence_form": EvidenceFormService(),
     "pollution": PollutionService(),
     "device": DeviceService(),
     "offline_sync": OfflineSyncService(),

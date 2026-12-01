@@ -17,6 +17,7 @@ from app.services.patrol_route import PatrolRouteService
 from app.services.pollution import PollutionService
 from app.services.water_sample import WaterSampleService
 from app.services.photo import PhotoService
+from app.services.evidence_form import EvidenceFormService
 from app.services.species import SpeciesService
 from app.services.marker import MarkerService
 from app.services.report import ReportService
@@ -186,6 +187,57 @@ def link_species_to_route(species_id: int, route_id: int = Query(...)) -> Action
         return ActionResult(ok=False, message="物种记录或路线不存在")
     store.link_species_to_route(species_id, route_id)
     return ActionResult(ok=True, message="物种记录已关联到巡护路线")
+
+
+# ═══════════════════════════════════════════════════════
+# 样瓶取证 API：取证夹视图、补拍任务、巡护签认、审核回执
+# ═══════════════════════════════════════════════════════
+
+@router.get("/cross/evidence/{form_id}/folder")
+def evidence_folder(form_id: int) -> dict[str, Any]:
+    """手机端取证夹：每瓶已有照片、还需补拍的角度、待核/已阅列表与审核回执。"""
+    svc = EvidenceFormService()
+    folder = svc.folder(form_id)
+    if folder is None:
+        raise HTTPException(status_code=404, detail=f"样瓶证据单 {form_id} 不存在")
+    return folder
+
+
+@router.post("/cross/evidence/{form_id}/reshoot")
+def evidence_issue_reshoot(
+    form_id: int, angles: str = Query(...), assignee: str = Query(...),
+) -> ActionResult:
+    """从样瓶证据单签发补拍任务，现场影像领取。"""
+    svc = EvidenceFormService()
+    task, message = svc.issue_reshoot(form_id, angles.split(","), assignee)
+    return ActionResult(ok=task is not None, message=message, entry=task)
+
+
+@router.post("/cross/evidence/{form_id}/reshoot/{task_id}/deliver")
+def evidence_deliver_reshoot(form_id: int, task_id: str, photo_id: int = Query(...)) -> ActionResult:
+    """影像端回传补拍照片：同一任务只能关联本瓶当天拍摄的影像。"""
+    svc = EvidenceFormService()
+    task, message = svc.deliver_reshoot(form_id, task_id, photo_id)
+    return ActionResult(ok=task is not None, message=message, entry=task)
+
+
+@router.post("/cross/evidence/{form_id}/endorse")
+def evidence_endorse_photo(
+    form_id: int, photo_id: int = Query(...), patrol: str = Query(...),
+) -> ActionResult:
+    """巡护员签认本瓶影像可供审核。"""
+    svc = EvidenceFormService()
+    photo, message = svc.endorse_photo(form_id, photo_id, patrol)
+    return ActionResult(ok=photo is not None, message=message, entry=photo)
+
+
+@router.post("/cross/evidence/{form_id}/review")
+def evidence_submit_review(form_id: int, payload: dict[str, Any]) -> ActionResult:
+    """审核员签阅影像并出具回执；初审之后的签阅记作补验。"""
+    svc = EvidenceFormService()
+    receipt, message = svc.submit_review(
+        form_id, payload.get("photo_ids", []), str(payload.get("reviewer", "")))
+    return ActionResult(ok=receipt is not None, message=message, entry=receipt)
 
 
 # ═══════════════════════════════════════════════════════

@@ -88,6 +88,17 @@ class Store:
     def find(self, module, entry_id):
         return next((row for row in self.rows(module) if row["id"] == entry_id), None)
 
+    def update_rows(self, module, rows):
+        """覆盖写回某模块记录；在活跃事务中则并入当前事务。"""
+        payload = json.dumps(rows, ensure_ascii=False)
+        db = self._active_db()
+        if db:
+            db.execute("UPDATE modules SET records=? WHERE name=?", (payload, module))
+        else:
+            with closing(self.connect()) as conn, conn:
+                conn.execute("BEGIN IMMEDIATE")
+                conn.execute("UPDATE modules SET records=? WHERE name=?", (payload, module))
+
     # ── Cross-module association methods ──
 
     def link_ref(self, source_module, source_id, target_module, target_id, ref_type):
@@ -239,6 +250,43 @@ class Store:
                     ("patrol_route", patrol_route_id, "dispatch", new_id, "auto_generate"),
                 )
                 return task
+
+    def create_reshoot_dispatch(self, form, task):
+        """由样瓶证据单签发补拍任务单，现场影像从任务派发领取。"""
+        db = self._active_db()
+        if db:
+            return self._insert_reshoot_dispatch(db, form, task)
+        with closing(self.connect()) as conn, conn:
+            conn.execute("BEGIN IMMEDIATE")
+            return self._insert_reshoot_dispatch(conn, form, task)
+
+    def _insert_reshoot_dispatch(self, db, form, task):
+        dispatch_rows = self.read(db, "dispatch")
+        new_id = max((int(r.get("id", 0)) for r in dispatch_rows), default=0) + 1
+        row = {
+            "id": new_id,
+            "status": "待确认",
+            "pending": True,
+            "abnormal": False,
+            "任务内容": f"补拍任务：样瓶{form.get('样瓶编号', '')}（{'、'.join(task['angles'])}）",
+            "指派人员": task.get("指派人员", ""),
+            "执行时段": form.get("采样日期", ""),
+            "完成状态": "待回传",
+            "登记编号": f"DISP-{new_id:04d}",
+            "负责人": form.get("负责人", ""),
+            "生效版本": "v1.0",
+            "备注说明": f"由样瓶证据单 {form.get('登记编号', '')} 签发，任务号 {task['task_id']}",
+        }
+        dispatch_rows.append(row)
+        db.execute(
+            "UPDATE modules SET records=? WHERE name=?",
+            (json.dumps(dispatch_rows, ensure_ascii=False), "dispatch"),
+        )
+        db.execute(
+            "INSERT OR IGNORE INTO cross_refs VALUES (?,?,?,?,?)",
+            ("evidence_form", form["id"], "dispatch", new_id, "reshoot_task"),
+        )
+        return row
 
     def create_rectify_from_pollution(self, pollution_id):
         """Create a rectification order linked to a pollution event."""
